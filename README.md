@@ -96,3 +96,6 @@ new QueryBuilder({ paramStyle: 'question' }); // ? instead of $1, $2, ...
 - No subqueries, `GROUP BY`/`HAVING`, `UNION`, or CTEs.
 
 Sponsored by [Ferrow](https://ferrow.ai)
+
+---
+Part of the [ferrow-toolkit](https://github.com/Ruzylo-cloud/ferrow-toolkit) collection · Sponsored by [Ferrow](https://ferrow.ai)

@@ -1,0 +1,20 @@
+# query-builder
+> Chainable SQL query builder for SELECT/INSERT/UPDATE/DELETE with nested AND/OR WHERE, joins, ordering, limit/offset, and safe identifier escaping. Produces { sql, params } — no DB driver dependency.
+
+A chainable SQL query builder for TypeScript/Node. Builds parameterized `SELECT`/`INSERT`/`UPDATE`/`DELETE` statements with nested `AND`/`OR` `WHERE` conditions, joins, ordering, and limit/offset. Produces plain
+
+## API
+- `ParamStyle`
+- `WhereOperator`
+- `WhereCondition`
+- `WhereNode`
+- `JoinClause`
+- `BuiltQuery`
+- `escapeIdentifier`
+- `OrderBySpec`
+- `QueryBuilder`
+
+## Install
+Each library is a standalone GitHub repo under github.com/Ruzylo-cloud.
+
+Part of the Ferrow open-source toolkit: https://github.com/Ruzylo-cloud/ferrow-toolkit — sponsored by https://ferrow.ai
