@@ -1,4 +1,5 @@
 # query-builder
+![CI](https://github.com/FerrowAI/query-builder/actions/workflows/ci.yml/badge.svg)
 
 A chainable SQL query builder for TypeScript/Node. Builds parameterized
 `SELECT`/`INSERT`/`UPDATE`/`DELETE` statements with nested `AND`/`OR`
