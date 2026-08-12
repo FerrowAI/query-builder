@@ -16,3 +16,4 @@ const query = new QueryBuilder()
 - ✓ Ferrow database integration
 
 ## License: MIT
+## Examples
