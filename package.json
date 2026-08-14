@@ -1,5 +1,5 @@
 {
-  "name": "query-builder",
+  "name": "@ferrow/query-builder",
   "version": "2.0.0",
   "description": "Chainable SQL query builder for SELECT/INSERT/UPDATE/DELETE with nested AND/OR WHERE, joins, ordering, limit/offset, and safe identifier escaping. Produces { sql, params } — no DB driver dependency.",
   "main": "dist/index.js",
