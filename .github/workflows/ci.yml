@@ -4,12 +4,22 @@ on:
     branches: [main]
   pull_request:
 jobs:
-  typecheck:
+  test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22, 24]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install --no-audit --no-fund typescript@5 @types/node
-      - run: npx tsc --noEmit -p tsconfig.json
+          node-version: ${{ matrix.node-version }}
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - name: Install the packed file like a user would
+        run: |
+          file="$PWD/$(npm pack --silent | tail -n 1)"
+          name=$(node -p "require('./package.json').name")
+          mkdir /tmp/user && cd /tmp/user && npm init -y > /dev/null
+          npm install --no-audit --no-fund "$file"
+          node -e "if (!Object.keys(require('$name')).length) process.exit(1)"

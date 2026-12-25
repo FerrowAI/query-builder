@@ -19,7 +19,7 @@ and depend on the compiled `dist/`.
 ## Quickstart
 
 ```ts
-import { QueryBuilder } from 'query-builder';
+import { QueryBuilder } from '@ferrow/query-builder';
 
 const { sql, params } = new QueryBuilder()
   .select(['id', 'name'])
@@ -84,6 +84,12 @@ new QueryBuilder({ paramStyle: 'question' }); // ? instead of $1, $2, ...
   `= != > < >= <= in like "is null" "is not null"`) or a nested
   `{ and: WhereNode[] }` / `{ or: WhereNode[] }`.
 - `.orderBy(column, direction?)`, `.limit(n)`, `.offset(n)`.
+- `limit`/`offset` accept whole numbers only; unknown operators and sort
+  directions throw, because these parts are written into the SQL text.
+- `in` with an empty list matches nothing. `where()` without a condition
+  (`undefined`, `null`) throws, and so does an update or delete with an empty
+  `and`/`or` group, instead of touching every row. An update or delete
+  without any `.where()` call does touch every row.
 - `.build(): { sql: string; params: unknown[] }`.
 - `escapeIdentifier(id)` — double-quotes a column/table identifier
   (supports `table.column`), throwing on anything that isn't

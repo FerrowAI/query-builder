@@ -47,6 +47,18 @@ export function escapeIdentifier(id: string): string {
     .join('.');
 }
 
+const WHERE_OPERATORS = new Set<string>([
+  '=', '!=', '>', '<', '>=', '<=', 'in', 'like', 'is null', 'is not null',
+]);
+
+/** LIMIT and OFFSET are written into the SQL text, so only whole numbers may pass. */
+function assertCount(name: string, n: number): number {
+  if (!Number.isSafeInteger(n) || n < 0) {
+    throw new Error(`${name}() needs a whole number of 0 or more, got ${JSON.stringify(n)}`);
+  }
+  return n;
+}
+
 class ParamCounter {
   private n = 0;
   private readonly style: ParamStyle;
@@ -59,17 +71,24 @@ class ParamCounter {
   }
 }
 
-function buildWhere(node: WhereNode, params: unknown[], counter: ParamCounter): string {
+/** With `strict` (update and delete) an empty group is an error: leaving it out would touch more rows than asked. */
+function buildWhere(node: WhereNode, params: unknown[], counter: ParamCounter, strict: boolean): string {
+  if (strict && (('and' in node && node.and.length === 0) || ('or' in node && node.or.length === 0))) {
+    throw new Error('where() has an empty and/or group, so this statement could touch every row');
+  }
   if ('and' in node) {
-    if (node.and.length === 0) return '';
-    return `(${node.and.map((n) => buildWhere(n, params, counter)).join(' AND ')})`;
+    const parts = node.and.map((n) => buildWhere(n, params, counter, strict)).filter(Boolean);
+    return parts.length ? `(${parts.join(' AND ')})` : '';
   }
   if ('or' in node) {
-    if (node.or.length === 0) return '';
-    return `(${node.or.map((n) => buildWhere(n, params, counter)).join(' OR ')})`;
+    const parts = node.or.map((n) => buildWhere(n, params, counter, strict)).filter(Boolean);
+    return parts.length ? `(${parts.join(' OR ')})` : '';
   }
 
   const col = escapeIdentifier(node.column);
+  if (!WHERE_OPERATORS.has(node.op)) {
+    throw new Error(`unknown where operator: ${JSON.stringify(node.op)}`);
+  }
   switch (node.op) {
     case 'is null':
       return `${col} IS NULL`;
@@ -77,6 +96,7 @@ function buildWhere(node: WhereNode, params: unknown[], counter: ParamCounter): 
       return `${col} IS NOT NULL`;
     case 'in': {
       const values = Array.isArray(node.value) ? node.value : [node.value];
+      if (values.length === 0) return '1 = 0'; // nothing can be in an empty list
       const placeholders = values.map((v) => {
         params.push(v);
         return counter.next();
@@ -152,27 +172,37 @@ export class QueryBuilder {
   }
 
   join(table: string, on: string, type: 'inner' | 'left' = 'inner'): this {
+    if (type !== 'inner' && type !== 'left') {
+      throw new Error(`join() type must be 'inner' or 'left', got ${JSON.stringify(type)}`);
+    }
     this.joins.push({ type, table, on });
     return this;
   }
 
   where(node: WhereNode): this {
+    // A missing condition must not turn a delete into "delete everything".
+    if (node === null || typeof node !== 'object') {
+      throw new Error(`where() needs a condition, got ${node === null ? 'null' : typeof node}`);
+    }
     this.whereNode = node;
     return this;
   }
 
   orderBy(column: string, direction: 'asc' | 'desc' = 'asc'): this {
+    if (direction !== 'asc' && direction !== 'desc') {
+      throw new Error(`orderBy() direction must be 'asc' or 'desc', got ${JSON.stringify(direction)}`);
+    }
     this.orderBySpecs.push({ column, direction });
     return this;
   }
 
   limit(n: number): this {
-    this.limitValue = n;
+    this.limitValue = assertCount('limit', n);
     return this;
   }
 
   offset(n: number): this {
-    this.offsetValue = n;
+    this.offsetValue = assertCount('offset', n);
     return this;
   }
 
@@ -196,6 +226,12 @@ export class QueryBuilder {
     }
   }
 
+  private buildWhereClause(params: unknown[], counter: ParamCounter): string {
+    if (!this.whereNode) return '';
+    const where = buildWhere(this.whereNode, params, counter, this.kind !== 'select');
+    return where ? ` WHERE ${where}` : '';
+  }
+
   private buildSelect(table: string, params: unknown[], counter: ParamCounter): BuiltQuery {
     const cols = this.selectCols.map((c) => (c === '*' ? '*' : escapeIdentifier(c))).join(', ');
     let sql = `SELECT ${cols} FROM ${table}`;
@@ -204,7 +240,7 @@ export class QueryBuilder {
       sql += ` ${j.type === 'inner' ? 'INNER' : 'LEFT'} JOIN ${escapeIdentifier(j.table)} ON ${j.on}`;
     }
 
-    if (this.whereNode) sql += ` WHERE ${buildWhere(this.whereNode, params, counter)}`;
+    sql += this.buildWhereClause(params, counter);
 
     if (this.orderBySpecs.length > 0) {
       const parts = this.orderBySpecs.map(
@@ -240,13 +276,13 @@ export class QueryBuilder {
       return `${escapeIdentifier(c)} = ${counter.next()}`;
     });
     let sql = `UPDATE ${table} SET ${assignments.join(', ')}`;
-    if (this.whereNode) sql += ` WHERE ${buildWhere(this.whereNode, params, counter)}`;
+    sql += this.buildWhereClause(params, counter);
     return { sql, params };
   }
 
   private buildDelete(table: string, params: unknown[], counter: ParamCounter): BuiltQuery {
     let sql = `DELETE FROM ${table}`;
-    if (this.whereNode) sql += ` WHERE ${buildWhere(this.whereNode, params, counter)}`;
+    sql += this.buildWhereClause(params, counter);
     return { sql, params };
   }
 }
